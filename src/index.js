@@ -1584,7 +1584,55 @@ if (url.pathname === "/api/admin/mocks" && method === "POST") {
   }, 201);
 }
 
+// Get all questions in a free mock, grouped by subject
+const getFreeMockQuestionsMatch = url.pathname.match(
+  /^\/api\/admin\/mocks\/([^/]+)\/questions$/
+);
 
+if (getFreeMockQuestionsMatch && method === "GET") {
+  const mockId = getFreeMockQuestionsMatch[1];
+
+  const mock = await env.DB.prepare(`
+    SELECT id, title, subjects_json
+    FROM mocks
+    WHERE id = ? AND deleted_at IS NULL
+  `).bind(mockId).first();
+
+  if (!mock) {
+    return json({ error: "Mock not found." }, 404);
+  }
+
+  const result = await env.DB.prepare(`
+    SELECT id, subject, question_text, options_json,
+           correct_option, explanation, sort_order
+    FROM questions
+    WHERE mock_id = ?
+    ORDER BY subject ASC, sort_order ASC
+  `).bind(mockId).all();
+
+  const questions = result.results || [];
+  const subjects = JSON.parse(mock.subjects_json || "[]");
+
+  return json({
+    mock: {
+      id: mock.id,
+      title: mock.title
+    },
+    subjects: subjects.map(subject => ({
+      name: subject,
+      questions: questions
+        .filter(q => q.subject === subject)
+        .map(q => ({
+          id: q.id,
+          questionText: q.question_text,
+          options: JSON.parse(q.options_json || "{}"),
+          correctOption: q.correct_option,
+          explanation: q.explanation,
+          sortOrder: q.sort_order
+        }))
+    }))
+  });
+}
 // Add one question to a mock
 const addFreeQuestionMatch = url.pathname.match(
   /^\/api\/admin\/mocks\/([^/]+)\/questions$/
