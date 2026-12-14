@@ -405,54 +405,102 @@ tbody tr:hover {
     </div>
   </section>
 
-  <section class="page" id="create">
-    <div class="panel">
-      <h2>Create a mock examination</h2>
-      <p class="muted">Add the mock details and enter its questions below.</p>
+<section class="page" id="create">
+  <div class="panel">
+    <h2>Create a mock examination</h2>
+    <p class="muted">Create the mock first. You can add questions separately under each subject.</p>
 
-      <form id="mockForm">
-        <label>Mock title</label>
-        <input id="mockTitle" required maxlength="120" placeholder="e.g. A² Tutorials Weekly Mock 1">
+    <form id="mockForm">
+      <label>Mock title</label>
+      <input id="mockTitle" required maxlength="120"
+        placeholder="e.g. A² Tutorials Weekly Mock 1">
 
-        <div class="form-grid">
-          <div>
-            <label>Duration (minutes)</label>
-            <input id="duration" type="number" min="1" max="600" value="60" required>
-          </div>
-          <div>
-            <label>Publication status</label>
-            <select id="mockStatus">
-              <option value="draft">Save as draft</option>
-              <option value="published">Publish immediately</option>
-            </select>
-          </div>
+      <div class="form-grid">
+        <div>
+          <label>Duration (minutes)</label>
+          <input id="duration" type="number" min="1" max="600" value="60" required>
         </div>
-
-        <label>Subjects included</label>
-        <div class="subjects">
-          <label><input type="checkbox" value="Use of English"> Use of English</label>
-          <label><input type="checkbox" value="Mathematics"> Mathematics</label>
-          <label><input type="checkbox" value="Physics"> Physics</label>
-          <label><input type="checkbox" value="Chemistry"> Chemistry</label>
-          <label><input type="checkbox" value="Biology"> Biology</label>
+        <div>
+          <label>Publication status</label>
+          <select id="mockStatus">
+            <option value="draft">Save as draft</option>
+            <option value="published">Publish immediately</option>
+          </select>
         </div>
+      </div>
 
-        <div class="top">
-          <h2>Questions</h2>
-          <button type="button" class="secondary" id="addQuestion">+ Add question</button>
+      <label>Subjects included</label>
+      <div class="subjects">
+        <label><input type="checkbox" value="Use of English"> Use of English</label>
+        <label><input type="checkbox" value="Mathematics"> Mathematics</label>
+        <label><input type="checkbox" value="Physics"> Physics</label>
+        <label><input type="checkbox" value="Chemistry"> Chemistry</label>
+        <label><input type="checkbox" value="Biology"> Biology</label>
+      </div>
+
+      <p id="message"></p>
+
+      <div class="actions">
+        <button class="primary" type="submit">Create Mock</button>
+        <button class="secondary" type="button" id="clearForm">Clear Form</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="panel" id="freeQuestionPanel" style="display:none;">
+    <h2>Add Questions to Mock</h2>
+    <p class="muted" id="selectedFreeMockTitle"></p>
+
+    <label>Select Subject</label>
+    <select id="freeQuestionSubject"></select>
+
+    <p id="freeSubjectCount" class="muted"></p>
+
+    <div class="question-card">
+      <h3>Add One Question</h3>
+
+      <label>Question text</label>
+      <textarea id="freeQuestionText" rows="3"
+        placeholder="Enter your question"></textarea>
+
+      <div class="options-grid">
+        <div>
+          <label>Option A</label>
+          <input id="freeOptionA">
         </div>
-
-        <div id="questionList"></div>
-
-        <p id="message"></p>
-        <div class="actions">
-          <button class="primary" type="submit">Save mock</button>
-          <button class="secondary" type="button" id="clearForm">Clear form</button>
+        <div>
+          <label>Option B</label>
+          <input id="freeOptionB">
         </div>
-      </form>
+        <div>
+          <label>Option C</label>
+          <input id="freeOptionC">
+        </div>
+        <div>
+          <label>Option D</label>
+          <input id="freeOptionD">
+        </div>
+      </div>
+
+      <label>Correct answer</label>
+      <select id="freeCorrectOption">
+        <option value="">Select correct answer</option>
+        <option value="A">Option A</option>
+        <option value="B">Option B</option>
+        <option value="C">Option C</option>
+        <option value="D">Option D</option>
+      </select>
+
+      <label>Explanation (optional)</label>
+      <textarea id="freeQuestionExplanation" rows="2"></textarea>
+
+      <button class="primary" type="button" id="saveFreeQuestionBtn">
+        Save Question
+      </button>
+      <p id="freeQuestionStatus"></p>
     </div>
-  </section>
-
+  </div>
+</section>
   <section class="page" id="students">
     <div class="panel">
       <h2>Registered students</h2>
