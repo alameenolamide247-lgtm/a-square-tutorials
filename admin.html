@@ -1146,6 +1146,62 @@ async function loadMocks() {
   }
 };
 
+ window.viewFreeMockQuestions = async function(mockId) {
+  try {
+    const data = await api(
+      "/api/admin/mocks/" + encodeURIComponent(mockId) + "/questions"
+    );
+
+    $("freeMockViewTitle").textContent =
+      data.mock.title + " — Questions";
+
+    const content = $("freeMockQuestionsContent");
+
+    if (!data.subjects || !data.subjects.length) {
+      content.innerHTML = "<p>No subjects found.</p>";
+    } else {
+      content.innerHTML = data.subjects.map(subject => `
+        <div class="question-card" style="margin-bottom:20px;">
+          <h3>${escapeHTML(subject.name)}</h3>
+          <p class="muted">${subject.questions.length} question(s)</p>
+
+          ${subject.questions.length
+            ? subject.questions.map((q, index) => `
+              <div style="padding:15px 0; border-top:1px solid #ddd;">
+                <strong>Question ${index + 1}</strong>
+                <p>${escapeHTML(q.questionText)}</p>
+
+                ${Object.entries(q.options || {}).map(([key, value]) => `
+                  <p>${escapeHTML(key)}. ${escapeHTML(String(value))}</p>
+                `).join("")}
+
+                <p><strong>Correct answer:</strong>
+                  ${escapeHTML(q.correctOption || "Not set")}
+                </p>
+
+                <p><strong>Explanation:</strong>
+                  ${escapeHTML(q.explanation || "No explanation")}
+                </p>
+              </div>
+            `).join("")
+            : "<p>No questions added yet.</p>"
+          }
+        </div>
+      `).join("");
+    }
+
+    $("freeMockQuestionsView").style.display = "block";
+
+    $("freeMockQuestionsView").scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+
+  } catch (error) {
+    alert(error.message);
+  }
+};
+ 
 async function changeStatus(id, status) {
   if (!confirm("Change this mock to " + status + "?")) return;
 
