@@ -1087,6 +1087,55 @@ async function loadMocks() {
     `).join("") : `<tr><td colspan="6" class="empty">No mocks created yet.</td></tr>`;
   } catch (e) { alert(e.message); }
 }
+ window.openFreeMockQuestions = async function(mockId) {
+  try {
+    const data = await api("/api/admin/mocks");
+    const mock = data.mocks.find(item => item.id === mockId);
+
+    if (!mock) {
+      alert("Mock not found.");
+      return;
+    }
+
+    selectedFreeMockId = mock.id;
+
+    freeSubjectCounts = {
+      "Use of English": mock.english_questions || 0,
+      "Mathematics": mock.mathematics_questions || 0,
+      "Physics": mock.physics_questions || 0,
+      "Chemistry": mock.chemistry_questions || 0,
+      "Biology": mock.biology_questions || 0
+    };
+
+    $("selectedFreeMockTitle").textContent = mock.title;
+
+    $("freeQuestionSubject").innerHTML = (mock.subjects || []).map(subject =>
+      `<option value="${escapeHTML(subject)}">${escapeHTML(subject)}</option>`
+    ).join("");
+
+    $("freeQuestionPanel").style.display = "block";
+    $("freeQuestionText").value = "";
+    $("freeOptionA").value = "";
+    $("freeOptionB").value = "";
+    $("freeOptionC").value = "";
+    $("freeOptionD").value = "";
+    $("freeCorrectOption").value = "";
+    $("freeQuestionExplanation").value = "";
+
+    $("freeQuestionStatus").textContent =
+      "You can now continue adding questions to this mock.";
+
+    updateFreeSubjectCount();
+
+    $("freeQuestionPanel").scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+
+  } catch (error) {
+    alert(error.message);
+  }
+};
 
 async function changeStatus(id, status) {
   if (!confirm("Change this mock to " + status + "?")) return;
