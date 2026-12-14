@@ -1121,7 +1121,7 @@ async function loadMocks() {
     $("freeQuestionSubject").innerHTML = (mock.subjects || []).map(subject =>
       `<option value="${escapeHTML(subject)}">${escapeHTML(subject)}</option>`
     ).join("");
-
+showPage("create");
     $("freeQuestionPanel").style.display = "block";
     $("freeQuestionText").value = "";
     $("freeOptionA").value = "";
