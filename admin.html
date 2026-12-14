@@ -1079,7 +1079,8 @@ async function loadMocks() {
           ${m.status === "published"
             ? `<button class="secondary" onclick="changeStatus('${m.id}','draft')">Unpublish</button>`
             : `<button class="primary" onclick="changeStatus('${m.id}','published')">Publish</button>`}
-          <button class="secondary" onclick="changeStatus('${m.id}','archived')">Archive</button>
+          <button class="primary" onclick="window.openFreeMockQuestions('${m.id}')">Add Questions</button>
+<button class="secondary" onclick="changeStatus('${m.id}','archived')">Archive</button>
           <button type="button" class="danger" onclick="window.deleteFreeMock('${m.id}')">Delete</button>
         </td>
       </tr>
