@@ -1056,7 +1056,24 @@ async function loadMocks() {
         <td>${escapeHTML(m.title)}</td>
         <td>${escapeHTML((m.subjects || []).join(", "))}</td>
         <td>${m.duration_minutes} mins</td>
-        <td>${m.saved_questions}</td>
+        <td>
+  ${(m.subjects || []).map(subject => {
+    const countFields = {
+      "English": "english_questions",
+      "Use of English": "english_questions",
+      "Mathematics": "mathematics_questions",
+      "Physics": "physics_questions",
+      "Chemistry": "chemistry_questions",
+      "Biology": "biology_questions"
+    };
+
+    const field = countFields[subject];
+    const count = field ? (m[field] || 0) : 0;
+
+    return `<div>${escapeHTML(subject)}: <strong>${count}</strong></div>`;
+  }).join("")}
+  <small>Total: ${m.saved_questions}</small>
+</td>
         <td><span class="status ${m.status}">${m.status}</span></td>
         <td>
           ${m.status === "published"
