@@ -2508,13 +2508,16 @@ if (examQuestionsMatch && method === "GET") {
     return json({ error: "This examination has already ended." }, 400);
   }
 
-  const questions = await env.DB.prepare(`
-    SELECT id, question_text, options_json, sort_order
+    const questions = await env.DB.prepare(`
+    SELECT id, question_text, options_json, sort_order, subject
     FROM questions
     WHERE mock_id = ?
-    ORDER BY sort_order ASC
+    ORDER BY
+      CASE WHEN subject IS NULL THEN 0 ELSE 1 END,
+      subject ASC,
+      sort_order ASC
   `).bind(attempt.mock_id).all();
-
+  
   const startedAt = new Date(attempt.started_at).getTime();
   const deadline = startedAt + attempt.duration_minutes * 60000;
   const remainingSeconds = Math.max(
