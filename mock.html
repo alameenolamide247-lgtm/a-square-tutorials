@@ -1111,7 +1111,8 @@ function renderQuestion() {
   $("questionNumber").textContent =
     "QUESTION " + (currentQuestion + 1) + " OF " + questions.length;
 
-  $("questionText").textContent = q.questionText;
+  $("questionSubject").textContent = q.subject || "General";
+$("questionText").textContent = q.questionText;
 
   $("progressBar").style.width =
     ((currentQuestion + 1) / questions.length * 100) + "%";
