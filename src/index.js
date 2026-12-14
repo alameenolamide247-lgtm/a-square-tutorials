@@ -2530,8 +2530,9 @@ if (examQuestionsMatch && method === "GET") {
     title: attempt.title,
     durationMinutes: attempt.duration_minutes,
     remainingSeconds,
-    questions: (questions.results || []).map(q => ({
+        questions: (questions.results || []).map(q => ({
       id: q.id,
+      subject: q.subject || "General",
       questionText: q.question_text,
       options: JSON.parse(q.options_json)
     }))
