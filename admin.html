@@ -1398,62 +1398,13 @@ function formatDate(value) {
   });
 }
 
-let questionNumber = 0;
-
-function addQuestion() {
-  questionNumber++;
-
-  const card = document.createElement("div");
-  card.className = "question-card";
-
-  card.innerHTML = `
-    <h3>Question ${questionNumber}</h3>
-    <label>Question text</label>
-    <textarea class="q-text" rows="3" required placeholder="Enter the question"></textarea>
-
-    <div class="options-grid">
-      <div><label>Option A</label><input class="opt-A" required></div>
-      <div><label>Option B</label><input class="opt-B" required></div>
-      <div><label>Option C</label><input class="opt-C" required></div>
-      <div><label>Option D</label><input class="opt-D" required></div>
-    </div>
-
-    <label>Correct answer</label>
-    <select class="correct">
-      <option value="A">Option A</option>
-      <option value="B">Option B</option>
-      <option value="C">Option C</option>
-      <option value="D">Option D</option>
-    </select>
-
-    <label>Explanation (optional)</label>
-    <textarea class="explanation" rows="2" placeholder="Explain the correct answer"></textarea>
-
-    <button type="button" class="danger remove">Remove question</button>
-  `;
-
-  card.querySelector(".remove").addEventListener("click", () => {
-    card.remove();
-    renumberQuestions();
-  });
-
-  $("questionList").appendChild(card);
-  renumberQuestions();
-}
-
-function renumberQuestions() {
-  document.querySelectorAll(".question-card h3").forEach((h, i) => {
-    h.textContent = "Question " + (i + 1);
-  });
-}
-
-$("addQuestion").addEventListener("click", addQuestion);
+let selectedFreeMockId = null;
+let freeSubjectCounts = {};
 
 $("clearForm").addEventListener("click", () => {
-  if (!confirm("Clear all mock details and questions?")) return;
+  if (!confirm("Clear all mock details?")) return;
+
   $("mockForm").reset();
-  $("questionList").innerHTML = "";
-  questionNumber = 0;
   $("message").textContent = "";
 });
 
@@ -1461,50 +1412,164 @@ $("mockForm").addEventListener("submit", async event => {
   event.preventDefault();
 
   const message = $("message");
+  const title = $("mockTitle").value.trim();
+
+  const subjects = [
+    ...document.querySelectorAll(".subjects input:checked")
+  ].map(input => input.value);
+
+  if (!subjects.length) {
+    message.style.color = "#d04444";
+    message.textContent = "Select at least one subject.";
+    return;
+  }
+
   message.style.color = "#24549a";
-  message.textContent = "Saving mock...";
-
-  const subjects = [...document.querySelectorAll(".subjects input:checked")]
-    .map(input => input.value);
-
-  const questions = [...document.querySelectorAll(".question-card")].map(card => ({
-    questionText: card.querySelector(".q-text").value.trim(),
-    options: {
-      A: card.querySelector(".opt-A").value.trim(),
-      B: card.querySelector(".opt-B").value.trim(),
-      C: card.querySelector(".opt-C").value.trim(),
-      D: card.querySelector(".opt-D").value.trim()
-    },
-    correctOption: card.querySelector(".correct").value,
-    explanation: card.querySelector(".explanation").value.trim()
-  }));
+  message.textContent = "Creating mock...";
 
   try {
     const result = await api("/api/admin/mocks", {
       method: "POST",
       body: JSON.stringify({
-        title: $("mockTitle").value.trim(),
+        title,
         durationMinutes: Number($("duration").value),
         status: $("mockStatus").value,
-        subjects,
-        questions
+        subjects
       })
     });
+
+    selectedFreeMockId = result.mockId;
+
+    freeSubjectCounts = {};
+    subjects.forEach(subject => {
+      freeSubjectCounts[subject] = 0;
+    });
+
+    $("selectedFreeMockTitle").textContent = title;
+
+    $("freeQuestionSubject").innerHTML = subjects.map(subject =>
+      `<option value="${escapeHTML(subject)}">${escapeHTML(subject)}</option>`
+    ).join("");
+
+    $("freeQuestionPanel").style.display = "block";
+
+    $("freeQuestionText").value = "";
+    $("freeOptionA").value = "";
+    $("freeOptionB").value = "";
+    $("freeOptionC").value = "";
+    $("freeOptionD").value = "";
+    $("freeCorrectOption").value = "";
+    $("freeQuestionExplanation").value = "";
+
+    $("freeQuestionStatus").textContent =
+      "Mock created. You can now add questions.";
 
     message.style.color = "#187443";
     message.textContent = result.message;
 
-    $("mockForm").reset();
-    $("questionList").innerHTML = "";
-    questionNumber = 0;
+    updateFreeSubjectCount();
+    await loadMocks();
+    await loadOverview();
 
-    loadOverview();
-  } catch (e) {
+  } catch (error) {
     message.style.color = "#d04444";
-    message.textContent = e.message;
+    message.textContent = error.message;
   }
 });
- 
+
+function updateFreeSubjectCount() {
+  const subject = $("freeQuestionSubject").value;
+  const count = freeSubjectCounts[subject] || 0;
+
+  $("freeSubjectCount").textContent =
+    `${subject}: ${count} question(s) saved.`;
+}
+
+$("freeQuestionSubject").addEventListener("change", () => {
+  updateFreeSubjectCount();
+  $("freeQuestionStatus").textContent = "";
+});
+
+$("saveFreeQuestionBtn").addEventListener("click", async () => {
+  if (!selectedFreeMockId) {
+    $("freeQuestionStatus").textContent =
+      "Create a mock first.";
+    return;
+  }
+
+  const subject = $("freeQuestionSubject").value;
+  const questionText = $("freeQuestionText").value.trim();
+
+  const options = {
+    A: $("freeOptionA").value.trim(),
+    B: $("freeOptionB").value.trim(),
+    C: $("freeOptionC").value.trim(),
+    D: $("freeOptionD").value.trim()
+  };
+
+  const correctOption = $("freeCorrectOption").value;
+  const explanation = $("freeQuestionExplanation").value.trim();
+
+  if (
+    !questionText ||
+    !options.A ||
+    !options.B ||
+    !options.C ||
+    !options.D ||
+    !correctOption
+  ) {
+    $("freeQuestionStatus").textContent =
+      "Complete the question, all four options and correct answer.";
+    return;
+  }
+
+  const button = $("saveFreeQuestionBtn");
+  button.disabled = true;
+
+  $("freeQuestionStatus").textContent = "Saving question...";
+
+  try {
+    const result = await api(
+      "/api/admin/mocks/" +
+      encodeURIComponent(selectedFreeMockId) +
+      "/questions",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          subject,
+          questionText,
+          options,
+          correctOption,
+          explanation
+        })
+      }
+    );
+
+    freeSubjectCounts[subject] =
+      (freeSubjectCounts[subject] || 0) + 1;
+
+    $("freeQuestionText").value = "";
+    $("freeOptionA").value = "";
+    $("freeOptionB").value = "";
+    $("freeOptionC").value = "";
+    $("freeOptionD").value = "";
+    $("freeCorrectOption").value = "";
+    $("freeQuestionExplanation").value = "";
+
+    $("freeQuestionStatus").textContent =
+      result.message || "Question saved successfully.";
+
+    updateFreeSubjectCount();
+
+    await loadMocks();
+    await loadOverview();
+
+  } catch (error) {
+    $("freeQuestionStatus").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
 async function loadPaidIds() {
   try {
     const d = await api("/api/admin/paid-student-ids");
