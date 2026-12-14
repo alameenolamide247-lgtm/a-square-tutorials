@@ -1480,132 +1480,210 @@ return json({
 }
 
         // List all mocks
-        if (url.pathname === "/api/admin/mocks" && method === "GET") {
-          const result = await env.DB.prepare(`
-            SELECT m.*,
-              (SELECT COUNT(*) FROM questions q WHERE q.mock_id = m.id) AS saved_questions
-            FROM mocks m
-WHERE m.deleted_at IS NULL
-ORDER BY m.created_at DESC
-          `).all();
+if (url.pathname === "/api/admin/mocks" && method === "GET") {
+  const result = await env.DB.prepare(`
+    SELECT m.*,
+      (SELECT COUNT(*) FROM questions q
+       WHERE q.mock_id = m.id) AS saved_questions,
 
-          return json({
-            mocks: (result.results || []).map(m => ({
-              ...m,
-              subjects: JSON.parse(m.subjects_json || "[]")
-            }))
-          });
-        }
+      (SELECT COUNT(*) FROM questions q
+       WHERE q.mock_id = m.id AND q.subject = 'Use of English')
+       AS english_questions,
 
-        // Create a mock and save its questions
-        if (url.pathname === "/api/admin/mocks" && method === "POST") {
-          let body;
+      (SELECT COUNT(*) FROM questions q
+       WHERE q.mock_id = m.id AND q.subject = 'Mathematics')
+       AS mathematics_questions,
 
-          try {
-            body = await request.json();
-          } catch {
-            return json({ error: "Invalid request." }, 400);
-          }
+      (SELECT COUNT(*) FROM questions q
+       WHERE q.mock_id = m.id AND q.subject = 'Physics')
+       AS physics_questions,
 
-          const title = String(body.title || "").trim();
-          const subjects = Array.isArray(body.subjects)
-            ? [...new Set(body.subjects)]
-            : [];
-          const duration = Number(body.durationMinutes);
-          const questions = Array.isArray(body.questions)
-            ? body.questions
-            : [];
-          const status = body.status === "published" ? "published" : "draft";
+      (SELECT COUNT(*) FROM questions q
+       WHERE q.mock_id = m.id AND q.subject = 'Chemistry')
+       AS chemistry_questions,
 
-          const validSubjects = [
-            "Use of English",
-            "Mathematics",
-            "Physics",
-            "Chemistry",
-            "Biology"
-          ];
+      (SELECT COUNT(*) FROM questions q
+       WHERE q.mock_id = m.id AND q.subject = 'Biology')
+       AS biology_questions
 
-          if (title.length < 3 || title.length > 120) {
-            return json({ error: "Enter a mock title between 3 and 120 characters." }, 400);
-          }
+    FROM mocks m
+    WHERE m.deleted_at IS NULL
+    ORDER BY m.created_at DESC
+  `).all();
 
-          if (!subjects.length || subjects.some(s => !validSubjects.includes(s))) {
-            return json({ error: "Select at least one valid subject." }, 400);
-          }
+  return json({
+    mocks: (result.results || []).map(m => ({
+      ...m,
+      subjects: JSON.parse(m.subjects_json || "[]")
+    }))
+  });
+}
 
-          if (!Number.isInteger(duration) || duration < 1 || duration > 600) {
-            return json({ error: "Duration must be between 1 and 600 minutes." }, 400);
-          }
 
-          if (!questions.length || questions.length > 300) {
-            return json({ error: "Add between 1 and 300 questions." }, 400);
-          }
+// Create an empty mock
+if (url.pathname === "/api/admin/mocks" && method === "POST") {
+  let body;
 
-          for (const q of questions) {
-            const options = q.options || {};
-            const keys = ["A", "B", "C", "D"];
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "Invalid request." }, 400);
+  }
 
-            if (
-              !String(q.questionText || "").trim() ||
-              keys.some(k => !String(options[k] || "").trim()) ||
-              !keys.includes(String(q.correctOption || "").toUpperCase())
-            ) {
-              return json({
-                error: "Every question needs question text, four options and a correct answer."
-              }, 400);
-            }
-          }
+  const title = String(body.title || "").trim();
+  const subjects = Array.isArray(body.subjects)
+    ? [...new Set(body.subjects)]
+    : [];
+  const duration = Number(body.durationMinutes);
+  const status = body.status === "published" ? "published" : "draft";
 
-          const mockId = crypto.randomUUID();
+  const validSubjects = [
+    "Use of English",
+    "Mathematics",
+    "Physics",
+    "Chemistry",
+    "Biology"
+  ];
 
-          const statements = [
-            env.DB.prepare(`
-              INSERT INTO mocks
-              (id, title, subjects_json, duration_minutes, question_count, status)
-              VALUES (?, ?, ?, ?, ?, ?)
-            `).bind(
-              mockId,
-              title,
-              JSON.stringify(subjects),
-              duration,
-              questions.length,
-              status
-            )
-          ];
+  if (title.length < 3 || title.length > 120) {
+    return json({
+      error: "Enter a mock title between 3 and 120 characters."
+    }, 400);
+  }
 
-          questions.forEach((q, index) => {
-            statements.push(
-              env.DB.prepare(`
-                INSERT INTO questions
-                (id, mock_id, question_text, options_json, correct_option, explanation, sort_order)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-              `).bind(
-                crypto.randomUUID(),
-                mockId,
-                String(q.questionText).trim(),
-                JSON.stringify(q.options),
-                String(q.correctOption).toUpperCase(),
-                String(q.explanation || "").trim() || null,
-                index + 1
-              )
-            );
-          });
+  if (!subjects.length || subjects.some(s => !validSubjects.includes(s))) {
+    return json({
+      error: "Select at least one valid subject."
+    }, 400);
+  }
 
-          await env.DB.batch(statements);
+  if (!Number.isInteger(duration) || duration < 1 || duration > 600) {
+    return json({
+      error: "Duration must be between 1 and 600 minutes."
+    }, 400);
+  }
 
-          return json({
-            ok: true,
-            mockId,
-            message: status === "published"
-              ? "Mock created and published."
-              : "Mock saved as draft."
-          }, 201);
-        }
-// Soft-delete a free mock while preserving its history
-const deleteMockMatch = url.pathname.match(
-  /^\/api\/admin\/mocks\/([^/]+)$/
+  const mockId = crypto.randomUUID();
+
+  await env.DB.prepare(`
+    INSERT INTO mocks
+    (id, title, subjects_json, duration_minutes, question_count, status)
+    VALUES (?, ?, ?, ?, 0, ?)
+  `).bind(
+    mockId,
+    title,
+    JSON.stringify(subjects),
+    duration,
+    status
+  ).run();
+
+  return json({
+    ok: true,
+    mockId,
+    message: "Mock created successfully. You can now add questions."
+  }, 201);
+}
+
+
+// Add one question to a mock
+const addFreeQuestionMatch = url.pathname.match(
+  /^\/api\/admin\/mocks\/([^/]+)\/questions$/
 );
 
+if (addFreeQuestionMatch && method === "POST") {
+  const mockId = addFreeQuestionMatch[1];
+
+  let body;
+
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "Invalid request." }, 400);
+  }
+
+  const mock = await env.DB.prepare(`
+    SELECT id, subjects_json
+    FROM mocks
+    WHERE id = ? AND deleted_at IS NULL
+  `).bind(mockId).first();
+
+  if (!mock) {
+    return json({ error: "Mock not found." }, 404);
+  }
+
+  const subjects = JSON.parse(mock.subjects_json || "[]");
+  const subject = String(body.subject || "").trim();
+
+  if (!subjects.includes(subject)) {
+    return json({
+      error: "This subject is not included in the selected mock."
+    }, 400);
+  }
+
+  const questionText = String(body.questionText || "").trim();
+  const options = body.options || {};
+  const correctOption = String(body.correctOption || "").toUpperCase();
+  const explanation = String(body.explanation || "").trim();
+
+  const keys = ["A", "B", "C", "D"];
+
+  if (
+    !questionText ||
+    keys.some(k => !String(options[k] || "").trim()) ||
+    !keys.includes(correctOption)
+  ) {
+    return json({
+      error: "Enter the question, all four options and the correct answer."
+    }, 400);
+  }
+
+  const count = await env.DB.prepare(`
+    SELECT COUNT(*) AS total
+    FROM questions
+    WHERE mock_id = ?
+  `).bind(mockId).first();
+
+  if (Number(count?.total || 0) >= 300) {
+    return json({
+      error: "This mock has reached the 300-question limit."
+    }, 400);
+  }
+
+  const order = await env.DB.prepare(`
+    SELECT COALESCE(MAX(sort_order), 0) + 1 AS next_order
+    FROM questions
+    WHERE mock_id = ? AND subject = ?
+  `).bind(mockId, subject).first();
+
+  await env.DB.prepare(`
+    INSERT INTO questions
+    (id, mock_id, subject, question_text, options_json,
+     correct_option, explanation, sort_order)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `).bind(
+    crypto.randomUUID(),
+    mockId,
+    subject,
+    questionText,
+    JSON.stringify(options),
+    correctOption,
+    explanation || null,
+    order.next_order
+  ).run();
+
+  await env.DB.prepare(`
+    UPDATE mocks
+    SET question_count = (
+      SELECT COUNT(*) FROM questions WHERE mock_id = ?
+    )
+    WHERE id = ?
+  `).bind(mockId, mockId).run();
+
+  return json({
+    ok: true,
+    message: "Question saved successfully."
+  }, 201);
+}
 if (deleteMockMatch && method === "DELETE") {
   const result = await env.DB.prepare(`
     UPDATE mocks
